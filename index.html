@@ -1,12 +1,150 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 	<head>
 		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<title>Simple Digital Clock</title>
 		<link rel="stylesheet" href="style.css">
 	</head>
 	<body>
-		<div id="clock">00:00:00</div>
+		<main class="container">
+			<div id="date-display" aria-live="polite"></div>
+			<div id="clock" aria-live="off">00:00:00</div>
+
+			<section id="alarm-section" aria-label="アラーム機能">
+				<div id="alarm-locked" class="card locked-card">
+					<h2>アラーム機能</h2>
+					<p class="locked-message">
+						アラーム機能（時間・分・秒設定、ラベル保存）を利用するには、Cookie規約への同意が必要です。
+					</p>
+					<button type="button" id="open-consent-btn" class="btn btn-primary">
+						Cookie規約を確認・同意する
+					</button>
+				</div>
+
+				<div id="alarm-panel" class="card hidden">
+					<div class="panel-header">
+						<h2>アラーム設定</h2>
+						<button type="button" id="test-alarm-btn" class="btn btn-secondary btn-small">
+							テスト鳴動
+						</button>
+					</div>
+
+					<form id="alarm-form" novalidate>
+						<div class="form-row">
+							<div class="time-inputs" role="group" aria-label="アラーム時刻（時・分・秒）">
+								<div class="time-field">
+									<label for="alarm-hour">時</label>
+									<input type="number" id="alarm-hour" min="0" max="23" value="00" required>
+								</div>
+								<span class="time-sep">:</span>
+								<div class="time-field">
+									<label for="alarm-minute">分</label>
+									<input type="number" id="alarm-minute" min="0" max="59" value="00" required>
+								</div>
+								<span class="time-sep">:</span>
+								<div class="time-field">
+									<label for="alarm-second">秒</label>
+									<input type="number" id="alarm-second" min="0" max="59" value="00" required>
+								</div>
+							</div>
+
+							<div class="quick-presets" aria-label="クイック設定">
+								<button type="button" class="btn btn-ghost btn-xs" data-offset="10">+10秒</button>
+								<button type="button" class="btn btn-ghost btn-xs" data-offset="60">+1分</button>
+								<button type="button" class="btn btn-ghost btn-xs" data-offset="300">+5分</button>
+								<button type="button" class="btn btn-ghost btn-xs" id="set-now-btn">現在時刻</button>
+							</div>
+						</div>
+
+						<div class="form-row">
+							<div class="label-field">
+								<label for="alarm-label">ラベル</label>
+								<input type="text" id="alarm-label" maxlength="40" placeholder="例: ミーティング、休憩、タイマー">
+							</div>
+						</div>
+
+						<div class="form-row form-options">
+							<label class="checkbox-label">
+								<input type="checkbox" id="alarm-sound" checked>
+								<span>音声アラーム</span>
+							</label>
+							<label class="checkbox-label">
+								<input type="checkbox" id="alarm-flash" checked>
+								<span>画面フラッシュ / ストロボ</span>
+							</label>
+							<button type="submit" class="btn btn-primary">アラームを追加</button>
+						</div>
+
+						<p id="form-error" class="error-text hidden" role="alert"></p>
+					</form>
+
+					<div class="alarm-list-wrapper">
+						<h3>登録済みアラーム</h3>
+						<ul id="alarm-list" class="alarm-list"></ul>
+						<p id="alarm-empty" class="empty-text">登録されているアラームはありません。</p>
+					</div>
+				</div>
+			</section>
+
+			<footer class="site-footer">
+				<button type="button" id="cookie-settings-btn" class="link-btn">Cookie規約・設定</button>
+			</footer>
+		</main>
+
+		<!-- アラーム鳴動オーバーレイ（フラッシュ/ストロボ） -->
+		<div id="alarm-ringing-overlay" class="ringing-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="ringing-title">
+			<div class="ringing-card">
+				<div id="ringing-title" class="ringing-badge">ALARM</div>
+				<div id="ringing-time" class="ringing-time">00:00:00</div>
+				<div id="ringing-label" class="ringing-label">アラーム</div>
+				<button type="button" id="stop-alarm-btn" class="btn btn-danger btn-large">
+					アラームを停止 (STOP)
+				</button>
+			</div>
+		</div>
+
+		<!-- Cookie同意バナー -->
+		<div id="cookie-banner" class="cookie-banner hidden" role="region" aria-label="Cookie同意バナー">
+			<div class="cookie-banner-content">
+				<p>
+					本サイトでは、アラーム設定（時刻・ラベル・有効状態）および同意状況をブラウザのCookieに保存します。アラーム機能を利用するにはCookie規約への同意が必要です。
+				</p>
+				<div class="cookie-banner-actions">
+					<button type="button" id="banner-policy-btn" class="btn btn-ghost btn-small">Cookie規約を読む</button>
+					<button type="button" id="banner-decline-btn" class="btn btn-secondary btn-small">同意しない</button>
+					<button type="button" id="banner-accept-btn" class="btn btn-primary btn-small">同意して利用する</button>
+				</div>
+			</div>
+		</div>
+
+		<!-- Cookie規約モーダル -->
+		<div id="cookie-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title">
+			<div class="modal-card">
+				<div class="modal-header">
+					<h2 id="cookie-modal-title">Cookie規約</h2>
+					<button type="button" id="modal-close-btn" class="icon-btn" aria-label="閉じる">&times;</button>
+				</div>
+				<div class="modal-body">
+					<p>Simple Digital Clock（以下「本サイト」）は、アラーム機能を提供するためにCookieを使用しています。</p>
+					<h3>1. 使用するCookieの種類と目的</h3>
+					<ul>
+						<li><strong>同意状態の保存（<code>swc_cookie_consent</code>）</strong>：Cookie規約に対するお客様の同意・拒否の選択を記録します。</li>
+						<li><strong>アラーム設定の保存（<code>swc_alarms</code>）</strong>：設定されたアラームの時・分・秒、ラベル、通知方法、有効/無効状態を保存し、再訪問時にも設定を維持します。</li>
+					</ul>
+					<h3>2. 第三者への提供</h3>
+					<p>本サイトは静的サイトであり、広告・解析・トラッキング目的のサードパーティCookieは一切使用せず、設定データを外部サーバーへ送信することもありません。</p>
+					<h3>3. 同意の撤回とCookieの削除</h3>
+					<p>画面下部の「Cookie規約・設定」からいつでも同意を撤回できます。同意を撤回または拒否した場合、保存済みのアラームCookieは削除され、アラーム機能は利用できなくなります。</p>
+					<p id="cookie-current-status" class="status-pill"></p>
+				</div>
+				<div class="modal-footer">
+					<button type="button" id="modal-decline-btn" class="btn btn-secondary">同意しない / 撤回する</button>
+					<button type="button" id="modal-accept-btn" class="btn btn-primary">規約に同意する</button>
+				</div>
+			</div>
+		</div>
+
 		<script src="main.js"></script>
 	</body>
-<html>
+</html>
