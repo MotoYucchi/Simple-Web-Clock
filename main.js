@@ -5,6 +5,11 @@ const MAX_ALARMS = 20;
 
 const clockEl = document.getElementById('clock');
 const dateDisplayEl = document.getElementById('date-display');
+const alarmDrawerEl = document.getElementById('alarm-drawer');
+const toggleAlarmBtnEl = document.getElementById('toggle-alarm-btn');
+const closeAlarmBtnEl = document.getElementById('close-alarm-btn');
+const activeAlarmDotEl = document.getElementById('active-alarm-dot');
+const alarmCountBadgeEl = document.getElementById('alarm-count-badge');
 const alarmLockedEl = document.getElementById('alarm-locked');
 const alarmPanelEl = document.getElementById('alarm-panel');
 
@@ -214,8 +219,21 @@ function loadAlarmsFromCookie() {
 	}
 }
 
+function updateAlarmBadge() {
+	const enabledCount = alarms.filter((a) => a.enabled).length;
+	if (enabledCount > 0 && isConsentAccepted()) {
+		activeAlarmDotEl.classList.remove('hidden');
+		alarmCountBadgeEl.textContent = String(enabledCount);
+		alarmCountBadgeEl.classList.remove('hidden');
+	} else {
+		activeAlarmDotEl.classList.add('hidden');
+		alarmCountBadgeEl.classList.add('hidden');
+	}
+}
+
 function renderAlarms() {
 	alarmListEl.innerHTML = '';
+	updateAlarmBadge();
 
 	if (alarms.length === 0) {
 		alarmEmptyEl.classList.remove('hidden');
@@ -516,6 +534,32 @@ testAlarmBtnEl.addEventListener('click', () => {
 	});
 });
 
+function openAlarmDrawer() {
+	alarmDrawerEl.classList.remove('hidden');
+	toggleAlarmBtnEl.setAttribute('aria-expanded', 'true');
+}
+
+function closeAlarmDrawer() {
+	alarmDrawerEl.classList.add('hidden');
+	toggleAlarmBtnEl.setAttribute('aria-expanded', 'false');
+}
+
+toggleAlarmBtnEl.addEventListener('click', () => {
+	if (alarmDrawerEl.classList.contains('hidden')) {
+		openAlarmDrawer();
+	} else {
+		closeAlarmDrawer();
+	}
+});
+
+closeAlarmBtnEl.addEventListener('click', closeAlarmDrawer);
+
+alarmDrawerEl.addEventListener('click', (event) => {
+	if (event.target === alarmDrawerEl) {
+		closeAlarmDrawer();
+	}
+});
+
 stopAlarmBtnEl.addEventListener('click', stopRinging);
 
 bannerAcceptBtnEl.addEventListener('click', acceptConsent);
@@ -540,6 +584,8 @@ document.addEventListener('keydown', (event) => {
 			stopRinging();
 		} else if (!cookieModalEl.classList.contains('hidden')) {
 			closeCookieModal();
+		} else if (!alarmDrawerEl.classList.contains('hidden')) {
+			closeAlarmDrawer();
 		}
 	}
 });

@@ -7,90 +7,105 @@
 		<link rel="stylesheet" href="style.css">
 	</head>
 	<body>
-		<main class="container">
+		<main class="clock-stage">
 			<div id="date-display" aria-live="polite"></div>
 			<div id="clock" aria-live="off">00:00:00</div>
+		</main>
 
-			<section id="alarm-section" aria-label="アラーム機能">
-				<div id="alarm-locked" class="card locked-card">
-					<h2>アラーム機能</h2>
-					<p class="locked-message">
-						アラーム機能（時間・分・秒設定、ラベル保存）を利用するには、Cookie規約への同意が必要です。
-					</p>
-					<button type="button" id="open-consent-btn" class="btn btn-primary">
-						Cookie規約を確認・同意する
-					</button>
+		<!-- 右下の控えめな最小化コントロール -->
+		<div class="corner-controls" aria-label="メニュー">
+			<button type="button" id="toggle-alarm-btn" class="corner-btn" aria-expanded="false" aria-controls="alarm-drawer">
+				<span class="alarm-dot hidden" id="active-alarm-dot" aria-hidden="true"></span>
+				<span>アラーム</span>
+				<span id="alarm-count-badge" class="count-badge hidden">0</span>
+			</button>
+			<button type="button" id="cookie-settings-btn" class="corner-btn">Cookie設定</button>
+		</div>
+
+		<!-- アラーム設定・一覧モーダル（普段は非表示＝最小化） -->
+		<div id="alarm-drawer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="alarm-drawer-title">
+			<div class="modal-card alarm-modal-card">
+				<div class="modal-header">
+					<h2 id="alarm-drawer-title">アラーム</h2>
+					<button type="button" id="close-alarm-btn" class="icon-btn" aria-label="最小化して閉じる">&times;</button>
 				</div>
 
-				<div id="alarm-panel" class="card hidden">
-					<div class="panel-header">
-						<h2>アラーム設定</h2>
-						<button type="button" id="test-alarm-btn" class="btn btn-secondary btn-small">
-							テスト鳴動
+				<div class="modal-body">
+					<div id="alarm-locked" class="locked-card">
+						<p class="locked-message">
+							アラーム機能（時間・分・秒設定、ラベル保存）を利用するには、Cookie規約への同意が必要です。
+						</p>
+						<button type="button" id="open-consent-btn" class="btn btn-primary">
+							Cookie規約を確認・同意する
 						</button>
 					</div>
 
-					<form id="alarm-form" novalidate>
-						<div class="form-row">
-							<div class="time-inputs" role="group" aria-label="アラーム時刻（時・分・秒）">
-								<div class="time-field">
-									<label for="alarm-hour">時</label>
-									<input type="number" id="alarm-hour" min="0" max="23" value="00" required>
+					<div id="alarm-panel" class="hidden">
+						<div class="panel-header">
+							<span class="panel-subtitle">時刻（時:分:秒）とラベルを設定</span>
+							<button type="button" id="test-alarm-btn" class="btn btn-secondary btn-small">
+								テスト鳴動
+							</button>
+						</div>
+
+						<form id="alarm-form" novalidate>
+							<div class="form-row">
+								<div class="time-inputs" role="group" aria-label="アラーム時刻（時・分・秒）">
+									<div class="time-field">
+										<label for="alarm-hour">時</label>
+										<input type="number" id="alarm-hour" min="0" max="23" value="00" required>
+									</div>
+									<span class="time-sep">:</span>
+									<div class="time-field">
+										<label for="alarm-minute">分</label>
+										<input type="number" id="alarm-minute" min="0" max="59" value="00" required>
+									</div>
+									<span class="time-sep">:</span>
+									<div class="time-field">
+										<label for="alarm-second">秒</label>
+										<input type="number" id="alarm-second" min="0" max="59" value="00" required>
+									</div>
 								</div>
-								<span class="time-sep">:</span>
-								<div class="time-field">
-									<label for="alarm-minute">分</label>
-									<input type="number" id="alarm-minute" min="0" max="59" value="00" required>
-								</div>
-								<span class="time-sep">:</span>
-								<div class="time-field">
-									<label for="alarm-second">秒</label>
-									<input type="number" id="alarm-second" min="0" max="59" value="00" required>
+
+								<div class="quick-presets" aria-label="クイック設定">
+									<button type="button" class="btn btn-ghost btn-xs" data-offset="10">+10秒</button>
+									<button type="button" class="btn btn-ghost btn-xs" data-offset="60">+1分</button>
+									<button type="button" class="btn btn-ghost btn-xs" data-offset="300">+5分</button>
+									<button type="button" class="btn btn-ghost btn-xs" id="set-now-btn">現在時刻</button>
 								</div>
 							</div>
 
-							<div class="quick-presets" aria-label="クイック設定">
-								<button type="button" class="btn btn-ghost btn-xs" data-offset="10">+10秒</button>
-								<button type="button" class="btn btn-ghost btn-xs" data-offset="60">+1分</button>
-								<button type="button" class="btn btn-ghost btn-xs" data-offset="300">+5分</button>
-								<button type="button" class="btn btn-ghost btn-xs" id="set-now-btn">現在時刻</button>
+							<div class="form-row">
+								<div class="label-field">
+									<label for="alarm-label">ラベル</label>
+									<input type="text" id="alarm-label" maxlength="40" placeholder="例: ミーティング、休憩、タイマー">
+								</div>
 							</div>
-						</div>
 
-						<div class="form-row">
-							<div class="label-field">
-								<label for="alarm-label">ラベル</label>
-								<input type="text" id="alarm-label" maxlength="40" placeholder="例: ミーティング、休憩、タイマー">
+							<div class="form-row form-options">
+								<label class="checkbox-label">
+									<input type="checkbox" id="alarm-sound" checked>
+									<span>音声アラーム</span>
+								</label>
+								<label class="checkbox-label">
+									<input type="checkbox" id="alarm-flash" checked>
+									<span>画面フラッシュ / ストロボ</span>
+								</label>
+								<button type="submit" class="btn btn-primary">アラームを追加</button>
 							</div>
+
+							<p id="form-error" class="error-text hidden" role="alert"></p>
+						</form>
+
+						<div class="alarm-list-wrapper">
+							<h3>登録済みアラーム</h3>
+							<ul id="alarm-list" class="alarm-list"></ul>
+							<p id="alarm-empty" class="empty-text">登録されているアラームはありません。</p>
 						</div>
-
-						<div class="form-row form-options">
-							<label class="checkbox-label">
-								<input type="checkbox" id="alarm-sound" checked>
-								<span>音声アラーム</span>
-							</label>
-							<label class="checkbox-label">
-								<input type="checkbox" id="alarm-flash" checked>
-								<span>画面フラッシュ / ストロボ</span>
-							</label>
-							<button type="submit" class="btn btn-primary">アラームを追加</button>
-						</div>
-
-						<p id="form-error" class="error-text hidden" role="alert"></p>
-					</form>
-
-					<div class="alarm-list-wrapper">
-						<h3>登録済みアラーム</h3>
-						<ul id="alarm-list" class="alarm-list"></ul>
-						<p id="alarm-empty" class="empty-text">登録されているアラームはありません。</p>
 					</div>
 				</div>
-			</section>
-
-			<footer class="site-footer">
-				<button type="button" id="cookie-settings-btn" class="link-btn">Cookie規約・設定</button>
-			</footer>
-		</main>
+			</div>
+		</div>
 
 		<!-- アラーム鳴動オーバーレイ（フラッシュ/ストロボ） -->
 		<div id="alarm-ringing-overlay" class="ringing-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="ringing-title">
@@ -104,17 +119,13 @@
 			</div>
 		</div>
 
-		<!-- Cookie同意バナー -->
+		<!-- Cookie同意バナー（控えめな左下ピル型） -->
 		<div id="cookie-banner" class="cookie-banner hidden" role="region" aria-label="Cookie同意バナー">
-			<div class="cookie-banner-content">
-				<p>
-					本サイトでは、アラーム設定（時刻・ラベル・有効状態）および同意状況をブラウザのCookieに保存します。アラーム機能を利用するにはCookie規約への同意が必要です。
-				</p>
-				<div class="cookie-banner-actions">
-					<button type="button" id="banner-policy-btn" class="btn btn-ghost btn-small">Cookie規約を読む</button>
-					<button type="button" id="banner-decline-btn" class="btn btn-secondary btn-small">同意しない</button>
-					<button type="button" id="banner-accept-btn" class="btn btn-primary btn-small">同意して利用する</button>
-				</div>
+			<p>アラーム利用にはCookie同意が必要です。</p>
+			<div class="cookie-banner-actions">
+				<button type="button" id="banner-policy-btn" class="btn btn-ghost btn-xs">規約</button>
+				<button type="button" id="banner-decline-btn" class="btn btn-secondary btn-xs">拒否</button>
+				<button type="button" id="banner-accept-btn" class="btn btn-primary btn-xs">同意</button>
 			</div>
 		</div>
 
@@ -135,7 +146,7 @@
 					<h3>2. 第三者への提供</h3>
 					<p>本サイトは静的サイトであり、広告・解析・トラッキング目的のサードパーティCookieは一切使用せず、設定データを外部サーバーへ送信することもありません。</p>
 					<h3>3. 同意の撤回とCookieの削除</h3>
-					<p>画面下部の「Cookie規約・設定」からいつでも同意を撤回できます。同意を撤回または拒否した場合、保存済みのアラームCookieは削除され、アラーム機能は利用できなくなります。</p>
+					<p>画面右下の「Cookie設定」からいつでも同意を撤回できます。同意を撤回または拒否した場合、保存済みのアラームCookieは削除され、アラーム機能は利用できなくなります。</p>
 					<p id="cookie-current-status" class="status-pill"></p>
 				</div>
 				<div class="modal-footer">
