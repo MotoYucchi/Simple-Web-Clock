@@ -51,15 +51,19 @@ body {
 
 #clock {
 	color: var(--accent);
-	font-size: clamp(3.2rem, 13.5vw, 9.5rem);
+	font-size: calc(min(15vw, 30vh) * var(--clock-scale, 1));
 	font-weight: bold;
-	text-shadow: 0 0 1.75rem var(--accent);
-	border: clamp(0.3rem, 0.7vw, 0.55rem) solid var(--accent);
-	padding: clamp(1.4rem, 4vw, 3rem) clamp(1.8rem, 6vw, 5.5rem);
-	border-radius: clamp(1.25rem, 2.5vw, 2.25rem);
+	line-height: 1.05;
+	text-shadow: 0 0 0.14em var(--accent);
+	border: 0.055em solid var(--accent);
+	padding: 0.24em 0.5em;
+	border-radius: 0.22em;
 	background: var(--surface);
 	box-shadow: 0 0 2.5rem rgba(0, 255, 204, 0.14), inset 0 0 1.75rem rgba(0, 255, 204, 0.08);
 	letter-spacing: 0.05em;
+	max-width: 96vw;
+	overflow: hidden;
+	text-align: center;
 	user-select: none;
 }
 
@@ -442,8 +446,16 @@ body {
 }
 
 .adv-checkbox-row {
-	padding-top: 0.25rem;
+	padding-top: 0.5rem;
 	border-top: 1px dashed rgba(0, 255, 204, 0.18);
+}
+
+.adv-bottom-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
 }
 
 .btn {

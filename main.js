@@ -5,6 +5,7 @@ const COOKIE_MAX_AGE_DAYS = 365;
 const MAX_ALARMS = 20;
 
 const DEFAULT_SETTINGS = {
+	clockSize: 100,
 	volume: 80,
 	soundType: 'beep',
 	strobeSpeed: 'normal',
@@ -39,6 +40,8 @@ const testAlarmBtnEl = document.getElementById('test-alarm-btn');
 
 const toggleAdvancedBtnEl = document.getElementById('toggle-advanced-btn');
 const advancedOptionsPanelEl = document.getElementById('advanced-options-panel');
+const advClockSizeEl = document.getElementById('adv-clock-size');
+const advClockSizeValueEl = document.getElementById('adv-clock-size-value');
 const advVolumeEl = document.getElementById('adv-volume');
 const advVolumeValueEl = document.getElementById('adv-volume-value');
 const advSoundTypeEl = document.getElementById('adv-sound-type');
@@ -47,6 +50,7 @@ const advStrobeThemeEl = document.getElementById('adv-strobe-theme');
 const advAutoStopEl = document.getElementById('adv-auto-stop');
 const advSnoozeMinEl = document.getElementById('adv-snooze-min');
 const advShowDateEl = document.getElementById('adv-show-date');
+const fullscreenBtnEl = document.getElementById('fullscreen-btn');
 
 const alarmListEl = document.getElementById('alarm-list');
 const alarmEmptyEl = document.getElementById('alarm-empty');
@@ -323,6 +327,7 @@ function loadSettingsFromCookie() {
 	try {
 		const parsed = JSON.parse(raw);
 		settings = {
+			clockSize: Number.isFinite(parsed.clockSize) ? Math.min(125, Math.max(50, parsed.clockSize)) : DEFAULT_SETTINGS.clockSize,
 			volume: Number.isFinite(parsed.volume) ? Math.min(100, Math.max(10, parsed.volume)) : DEFAULT_SETTINGS.volume,
 			soundType: ['beep', 'alert', 'chime'].includes(parsed.soundType) ? parsed.soundType : DEFAULT_SETTINGS.soundType,
 			strobeSpeed: ['fast', 'normal', 'slow'].includes(parsed.strobeSpeed) ? parsed.strobeSpeed : DEFAULT_SETTINGS.strobeSpeed,
@@ -338,6 +343,10 @@ function loadSettingsFromCookie() {
 }
 
 function applySettingsToUI() {
+	advClockSizeEl.value = String(settings.clockSize);
+	advClockSizeValueEl.textContent = `${settings.clockSize}%`;
+	document.documentElement.style.setProperty('--clock-scale', String(settings.clockSize / 100));
+
 	advVolumeEl.value = String(settings.volume);
 	advVolumeValueEl.textContent = `${settings.volume}%`;
 	advSoundTypeEl.value = settings.soundType;
@@ -751,6 +760,7 @@ toggleAdvancedBtnEl.addEventListener('click', () => {
 
 function handleSettingChange() {
 	settings = {
+		clockSize: Number.parseInt(advClockSizeEl.value, 10) || DEFAULT_SETTINGS.clockSize,
 		volume: Number.parseInt(advVolumeEl.value, 10) || DEFAULT_SETTINGS.volume,
 		soundType: advSoundTypeEl.value,
 		strobeSpeed: advStrobeSpeedEl.value,
@@ -763,6 +773,7 @@ function handleSettingChange() {
 	saveSettingsToCookie();
 }
 
+advClockSizeEl.addEventListener('input', handleSettingChange);
 advVolumeEl.addEventListener('input', handleSettingChange);
 advSoundTypeEl.addEventListener('change', handleSettingChange);
 advStrobeSpeedEl.addEventListener('change', handleSettingChange);
@@ -770,6 +781,22 @@ advStrobeThemeEl.addEventListener('change', handleSettingChange);
 advAutoStopEl.addEventListener('change', handleSettingChange);
 advSnoozeMinEl.addEventListener('change', handleSettingChange);
 advShowDateEl.addEventListener('change', handleSettingChange);
+
+function updateFullscreenButtonLabel() {
+	fullscreenBtnEl.textContent = document.fullscreenElement
+		? '全画面を終了 (Exit Fullscreen)'
+		: '全画面表示 (Fullscreen)';
+}
+
+fullscreenBtnEl.addEventListener('click', () => {
+	if (!document.fullscreenElement) {
+		document.documentElement.requestFullscreen().catch(() => {});
+	} else {
+		document.exitFullscreen().catch(() => {});
+	}
+});
+
+document.addEventListener('fullscreenchange', updateFullscreenButtonLabel);
 
 openOptionsBtnEl.addEventListener('click', openOptionsModal);
 closeOptionsBtnEl.addEventListener('click', closeOptionsModal);
