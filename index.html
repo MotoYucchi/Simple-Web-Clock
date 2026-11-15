@@ -4,36 +4,37 @@
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<title>Simple Digital Clock</title>
-		<link rel="stylesheet" href="style.css">
+		<link rel="stylesheet" href="style.css?v=3">
 	</head>
 	<body>
 		<main class="clock-stage">
 			<div id="date-display" aria-live="polite"></div>
 			<div id="clock" aria-live="off">00:00:00</div>
+
+			<div class="stage-actions">
+				<button type="button" id="open-options-btn" class="options-btn" aria-expanded="false" aria-controls="options-modal">
+					<span class="alarm-dot hidden" id="active-alarm-dot" aria-hidden="true"></span>
+					<span>Options</span>
+					<span id="alarm-count-badge" class="count-badge hidden">0</span>
+				</button>
+				<button type="button" id="cookie-setup-btn" class="options-btn options-btn-sub hidden">
+					Cookie設定
+				</button>
+			</div>
 		</main>
 
-		<!-- 右下の控えめな最小化コントロール -->
-		<div class="corner-controls" aria-label="メニュー">
-			<button type="button" id="toggle-alarm-btn" class="corner-btn" aria-expanded="false" aria-controls="alarm-drawer">
-				<span class="alarm-dot hidden" id="active-alarm-dot" aria-hidden="true"></span>
-				<span>アラーム</span>
-				<span id="alarm-count-badge" class="count-badge hidden">0</span>
-			</button>
-			<button type="button" id="cookie-settings-btn" class="corner-btn">Cookie設定</button>
-		</div>
-
-		<!-- アラーム設定・一覧モーダル（普段は非表示＝最小化） -->
-		<div id="alarm-drawer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="alarm-drawer-title">
+		<!-- Options モーダル（アラーム・高度なオプション） -->
+		<div id="options-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="options-modal-title">
 			<div class="modal-card alarm-modal-card">
 				<div class="modal-header">
-					<h2 id="alarm-drawer-title">アラーム</h2>
-					<button type="button" id="close-alarm-btn" class="icon-btn" aria-label="最小化して閉じる">&times;</button>
+					<h2 id="options-modal-title">Options / アラーム</h2>
+					<button type="button" id="close-options-btn" class="icon-btn" aria-label="閉じる">&times;</button>
 				</div>
 
 				<div class="modal-body">
 					<div id="alarm-locked" class="locked-card">
 						<p class="locked-message">
-							アラーム機能（時間・分・秒設定、ラベル保存）を利用するには、Cookie規約への同意が必要です。
+							アラーム機能（時間・分・秒設定、ラベル保存、詳細設定）を利用するには、Cookie規約への同意が必要です。
 						</p>
 						<button type="button" id="open-consent-btn" class="btn btn-primary">
 							Cookie規約を確認・同意する
@@ -97,12 +98,89 @@
 							<p id="form-error" class="error-text hidden" role="alert"></p>
 						</form>
 
+						<!-- 高度なオプション（Open/Close可能） -->
+						<div class="advanced-section">
+							<button type="button" id="toggle-advanced-btn" class="advanced-toggle-btn" aria-expanded="false" aria-controls="advanced-options-panel">
+								<span>高度なオプション（詳細設定）</span>
+								<span id="advanced-arrow" class="advanced-arrow">▼</span>
+							</button>
+
+							<div id="advanced-options-panel" class="advanced-panel hidden">
+								<div class="advanced-grid">
+									<div class="adv-field">
+										<label for="adv-volume">音量: <span id="adv-volume-value">80%</span></label>
+										<input type="range" id="adv-volume" min="10" max="100" step="5" value="80">
+									</div>
+
+									<div class="adv-field">
+										<label for="adv-sound-type">アラーム音色</label>
+										<select id="adv-sound-type">
+											<option value="beep">デジタルビープ (標準)</option>
+											<option value="alert">高音アラート (緊急)</option>
+											<option value="chime">ソフトチャイム</option>
+										</select>
+									</div>
+
+									<div class="adv-field">
+										<label for="adv-strobe-speed">ストロボ点滅速度</label>
+										<select id="adv-strobe-speed">
+											<option value="normal">標準 (0.36秒)</option>
+											<option value="fast">高速 (0.18秒)</option>
+											<option value="slow">穏やか (0.70秒)</option>
+										</select>
+									</div>
+
+									<div class="adv-field">
+										<label for="adv-strobe-theme">ストロボ配色</label>
+										<select id="adv-strobe-theme">
+											<option value="neon-red">シアン &amp; レッド</option>
+											<option value="cyan">シアンフラッシュ</option>
+											<option value="white">ホワイトフラッシュ</option>
+										</select>
+									</div>
+
+									<div class="adv-field">
+										<label for="adv-auto-stop">自動停止時間</label>
+										<select id="adv-auto-stop">
+											<option value="0">手動停止のみ</option>
+											<option value="30">30秒後</option>
+											<option value="60">60秒後</option>
+											<option value="180">180秒後</option>
+										</select>
+									</div>
+
+									<div class="adv-field">
+										<label for="adv-snooze-min">スヌーズ時間</label>
+										<select id="adv-snooze-min">
+											<option value="0">スヌーズなし</option>
+											<option value="1">1分</option>
+											<option value="3">3分</option>
+											<option value="5" selected>5分</option>
+											<option value="10">10分</option>
+										</select>
+									</div>
+								</div>
+
+								<div class="adv-checkbox-row">
+									<label class="checkbox-label">
+										<input type="checkbox" id="adv-show-date" checked>
+										<span>時計上部に日付を表示する</span>
+									</label>
+								</div>
+							</div>
+						</div>
+
 						<div class="alarm-list-wrapper">
 							<h3>登録済みアラーム</h3>
 							<ul id="alarm-list" class="alarm-list"></ul>
 							<p id="alarm-empty" class="empty-text">登録されているアラームはありません。</p>
 						</div>
 					</div>
+				</div>
+
+				<div class="modal-footer modal-footer-between">
+					<button type="button" id="cookie-settings-btn" class="link-btn">Cookie規約・設定</button>
+					<button type="button" id="close-options-footer-btn" class="btn btn-secondary btn-small">閉じる</button>
 				</div>
 			</div>
 		</div>
@@ -113,13 +191,18 @@
 				<div id="ringing-title" class="ringing-badge">ALARM</div>
 				<div id="ringing-time" class="ringing-time">00:00:00</div>
 				<div id="ringing-label" class="ringing-label">アラーム</div>
-				<button type="button" id="stop-alarm-btn" class="btn btn-danger btn-large">
-					アラームを停止 (STOP)
-				</button>
+				<div class="ringing-actions">
+					<button type="button" id="snooze-alarm-btn" class="btn btn-secondary btn-large hidden">
+						スヌーズ (+5分)
+					</button>
+					<button type="button" id="stop-alarm-btn" class="btn btn-danger btn-large">
+						アラームを停止 (STOP)
+					</button>
+				</div>
 			</div>
 		</div>
 
-		<!-- Cookie同意バナー（控えめな左下ピル型） -->
+		<!-- Cookie同意バナー（未設定時のみ表示） -->
 		<div id="cookie-banner" class="cookie-banner hidden" role="region" aria-label="Cookie同意バナー">
 			<p>アラーム利用にはCookie同意が必要です。</p>
 			<div class="cookie-banner-actions">
@@ -137,16 +220,17 @@
 					<button type="button" id="modal-close-btn" class="icon-btn" aria-label="閉じる">&times;</button>
 				</div>
 				<div class="modal-body">
-					<p>Simple Digital Clock（以下「本サイト」）は、アラーム機能を提供するためにCookieを使用しています。</p>
+					<p>Simple Digital Clock（以下「本サイト」）は、アラーム機能および詳細設定を提供するためにCookieを使用しています。</p>
 					<h3>1. 使用するCookieの種類と目的</h3>
 					<ul>
 						<li><strong>同意状態の保存（<code>swc_cookie_consent</code>）</strong>：Cookie規約に対するお客様の同意・拒否の選択を記録します。</li>
-						<li><strong>アラーム設定の保存（<code>swc_alarms</code>）</strong>：設定されたアラームの時・分・秒、ラベル、通知方法、有効/無効状態を保存し、再訪問時にも設定を維持します。</li>
+						<li><strong>アラーム設定の保存（<code>swc_alarms</code>）</strong>：設定されたアラームの時・分・秒、ラベル、通知方法、有効/無効状態を保存します。</li>
+						<li><strong>詳細設定の保存（<code>swc_settings</code>）</strong>：音量、音色、ストロボ設定、自動停止、スヌーズ、日付表示などの高度なオプションを保存します。</li>
 					</ul>
 					<h3>2. 第三者への提供</h3>
 					<p>本サイトは静的サイトであり、広告・解析・トラッキング目的のサードパーティCookieは一切使用せず、設定データを外部サーバーへ送信することもありません。</p>
 					<h3>3. 同意の撤回とCookieの削除</h3>
-					<p>画面右下の「Cookie設定」からいつでも同意を撤回できます。同意を撤回または拒否した場合、保存済みのアラームCookieは削除され、アラーム機能は利用できなくなります。</p>
+					<p>Options内の「Cookie規約・設定」からいつでも同意を撤回できます。同意を撤回または拒否した場合、保存済みのアラームおよび詳細設定Cookieは削除され、アラーム機能は利用できなくなります。</p>
 					<p id="cookie-current-status" class="status-pill"></p>
 				</div>
 				<div class="modal-footer">
@@ -156,6 +240,6 @@
 			</div>
 		</div>
 
-		<script src="main.js"></script>
+		<script src="main.js?v=3"></script>
 	</body>
 </html>

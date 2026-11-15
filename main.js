@@ -1,13 +1,26 @@
 const CONSENT_COOKIE = 'swc_cookie_consent';
 const ALARMS_COOKIE = 'swc_alarms';
+const SETTINGS_COOKIE = 'swc_settings';
 const COOKIE_MAX_AGE_DAYS = 365;
 const MAX_ALARMS = 20;
 
+const DEFAULT_SETTINGS = {
+	volume: 80,
+	soundType: 'beep',
+	strobeSpeed: 'normal',
+	strobeTheme: 'neon-red',
+	autoStopSec: 0,
+	snoozeMin: 5,
+	showDate: true
+};
+
 const clockEl = document.getElementById('clock');
 const dateDisplayEl = document.getElementById('date-display');
-const alarmDrawerEl = document.getElementById('alarm-drawer');
-const toggleAlarmBtnEl = document.getElementById('toggle-alarm-btn');
-const closeAlarmBtnEl = document.getElementById('close-alarm-btn');
+const optionsModalEl = document.getElementById('options-modal');
+const openOptionsBtnEl = document.getElementById('open-options-btn');
+const closeOptionsBtnEl = document.getElementById('close-options-btn');
+const closeOptionsFooterBtnEl = document.getElementById('close-options-footer-btn');
+const cookieSetupBtnEl = document.getElementById('cookie-setup-btn');
 const activeAlarmDotEl = document.getElementById('active-alarm-dot');
 const alarmCountBadgeEl = document.getElementById('alarm-count-badge');
 const alarmLockedEl = document.getElementById('alarm-locked');
@@ -24,12 +37,24 @@ const formErrorEl = document.getElementById('form-error');
 const setNowBtnEl = document.getElementById('set-now-btn');
 const testAlarmBtnEl = document.getElementById('test-alarm-btn');
 
+const toggleAdvancedBtnEl = document.getElementById('toggle-advanced-btn');
+const advancedOptionsPanelEl = document.getElementById('advanced-options-panel');
+const advVolumeEl = document.getElementById('adv-volume');
+const advVolumeValueEl = document.getElementById('adv-volume-value');
+const advSoundTypeEl = document.getElementById('adv-sound-type');
+const advStrobeSpeedEl = document.getElementById('adv-strobe-speed');
+const advStrobeThemeEl = document.getElementById('adv-strobe-theme');
+const advAutoStopEl = document.getElementById('adv-auto-stop');
+const advSnoozeMinEl = document.getElementById('adv-snooze-min');
+const advShowDateEl = document.getElementById('adv-show-date');
+
 const alarmListEl = document.getElementById('alarm-list');
 const alarmEmptyEl = document.getElementById('alarm-empty');
 
 const ringingOverlayEl = document.getElementById('alarm-ringing-overlay');
 const ringingTimeEl = document.getElementById('ringing-time');
 const ringingLabelEl = document.getElementById('ringing-label');
+const snoozeAlarmBtnEl = document.getElementById('snooze-alarm-btn');
 const stopAlarmBtnEl = document.getElementById('stop-alarm-btn');
 
 const cookieBannerEl = document.getElementById('cookie-banner');
@@ -47,10 +72,13 @@ const openConsentBtnEl = document.getElementById('open-consent-btn');
 const cookieSettingsBtnEl = document.getElementById('cookie-settings-btn');
 
 let alarms = [];
+let settings = { ...DEFAULT_SETTINGS };
 let lastCheckedSecondKey = '';
 let audioCtx = null;
 let alarmSoundInterval = null;
+let autoStopTimer = null;
 let isRinging = false;
+let currentRingingAlarm = null;
 
 function pad2(num) {
 	return String(num).padStart(2, '0');
@@ -104,6 +132,47 @@ function playBeepBurst() {
 		return;
 	}
 	const now = ctx.currentTime;
+	const maxGain = Math.max(0.02, Math.min(0.4, (settings.volume / 100) * 0.28));
+
+	if (settings.soundType === 'alert') {
+		const freqs = [1174.66, 1567.98, 1174.66, 1567.98];
+		freqs.forEach((freq, idx) => {
+			const start = now + idx * 0.14;
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = 'sawtooth';
+			osc.frequency.setValueAtTime(freq, start);
+			gain.gain.setValueAtTime(0.0001, start);
+			gain.gain.exponentialRampToValueAtTime(maxGain, start + 0.01);
+			gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start(start);
+			osc.stop(start + 0.12);
+		});
+		return;
+	}
+
+	if (settings.soundType === 'chime') {
+		const notes = [523.25, 659.25, 783.99];
+		notes.forEach((freq, idx) => {
+			const start = now + idx * 0.18;
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = 'sine';
+			osc.frequency.setValueAtTime(freq, start);
+			gain.gain.setValueAtTime(0.0001, start);
+			gain.gain.exponentialRampToValueAtTime(maxGain, start + 0.02);
+			gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start(start);
+			osc.stop(start + 0.36);
+		});
+		return;
+	}
+
+	// Default digital beep
 	const beepOffsets = [0, 0.14, 0.28, 0.42];
 	for (const offset of beepOffsets) {
 		const osc = ctx.createOscillator();
@@ -112,7 +181,7 @@ function playBeepBurst() {
 		osc.frequency.setValueAtTime(987.77, now + offset);
 
 		gain.gain.setValueAtTime(0.0001, now + offset);
-		gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.01);
+		gain.gain.exponentialRampToValueAtTime(maxGain, now + offset + 0.01);
 		gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.1);
 
 		osc.connect(gain);
@@ -126,7 +195,8 @@ function playBeepBurst() {
 function startAlarmSound() {
 	stopAlarmSound();
 	playBeepBurst();
-	alarmSoundInterval = setInterval(playBeepBurst, 1000);
+	const intervalMs = settings.soundType === 'chime' ? 1400 : 1000;
+	alarmSoundInterval = setInterval(playBeepBurst, intervalMs);
 }
 
 function stopAlarmSound() {
@@ -136,16 +206,39 @@ function stopAlarmSound() {
 	}
 }
 
+function clearStrobeClasses() {
+	ringingOverlayEl.classList.remove(
+		'strobe-theme-neon-red',
+		'strobe-theme-cyan',
+		'strobe-theme-white'
+	);
+}
+
 function triggerAlarm(alarm) {
 	isRinging = true;
+	currentRingingAlarm = alarm;
+
+	if (autoStopTimer !== null) {
+		clearTimeout(autoStopTimer);
+		autoStopTimer = null;
+	}
+
 	const timeStr = `${pad2(alarm.hour)}:${pad2(alarm.minute)}:${pad2(alarm.second)}`;
 	ringingTimeEl.textContent = timeStr;
 	ringingLabelEl.textContent = alarm.label || 'アラーム';
 
+	clearStrobeClasses();
 	if (alarm.flash) {
-		ringingOverlayEl.classList.add('strobe-active');
+		const durationMap = { fast: '0.18s', normal: '0.36s', slow: '0.70s' };
+		ringingOverlayEl.style.setProperty('--strobe-duration', durationMap[settings.strobeSpeed] || '0.36s');
+		ringingOverlayEl.classList.add(`strobe-theme-${settings.strobeTheme}`);
+	}
+
+	if (settings.snoozeMin > 0) {
+		snoozeAlarmBtnEl.textContent = `スヌーズ (+${settings.snoozeMin}分)`;
+		snoozeAlarmBtnEl.classList.remove('hidden');
 	} else {
-		ringingOverlayEl.classList.remove('strobe-active');
+		snoozeAlarmBtnEl.classList.add('hidden');
 	}
 
 	ringingOverlayEl.classList.remove('hidden');
@@ -156,6 +249,12 @@ function triggerAlarm(alarm) {
 		stopAlarmSound();
 	}
 
+	if (settings.autoStopSec > 0) {
+		autoStopTimer = setTimeout(() => {
+			stopRinging();
+		}, settings.autoStopSec * 1000);
+	}
+
 	stopAlarmBtnEl.focus();
 }
 
@@ -164,9 +263,95 @@ function stopRinging() {
 		return;
 	}
 	isRinging = false;
+	currentRingingAlarm = null;
+	if (autoStopTimer !== null) {
+		clearTimeout(autoStopTimer);
+		autoStopTimer = null;
+	}
 	stopAlarmSound();
-	ringingOverlayEl.classList.remove('strobe-active');
+	clearStrobeClasses();
 	ringingOverlayEl.classList.add('hidden');
+}
+
+function snoozeCurrentAlarm() {
+	if (!isRinging || !currentRingingAlarm || settings.snoozeMin <= 0) {
+		stopRinging();
+		return;
+	}
+	const baseLabel = currentRingingAlarm.label || 'アラーム';
+	const snoozeSound = currentRingingAlarm.sound;
+	const snoozeFlash = currentRingingAlarm.flash;
+	const target = new Date(Date.now() + settings.snoozeMin * 60 * 1000);
+
+	stopRinging();
+
+	if (isConsentAccepted() && alarms.length < MAX_ALARMS) {
+		alarms.push({
+			id: `snooze-${Date.now()}`,
+			hour: target.getHours(),
+			minute: target.getMinutes(),
+			second: target.getSeconds(),
+			label: `${baseLabel} (スヌーズ)`.slice(0, 40),
+			enabled: true,
+			sound: snoozeSound,
+			flash: snoozeFlash
+		});
+		saveAlarmsToCookie();
+		renderAlarms();
+	}
+}
+
+function saveSettingsToCookie() {
+	if (!isConsentAccepted()) {
+		return;
+	}
+	setCookie(SETTINGS_COOKIE, JSON.stringify(settings), COOKIE_MAX_AGE_DAYS);
+}
+
+function loadSettingsFromCookie() {
+	if (!isConsentAccepted()) {
+		settings = { ...DEFAULT_SETTINGS };
+		applySettingsToUI();
+		return;
+	}
+	const raw = getCookie(SETTINGS_COOKIE);
+	if (!raw) {
+		settings = { ...DEFAULT_SETTINGS };
+		applySettingsToUI();
+		return;
+	}
+	try {
+		const parsed = JSON.parse(raw);
+		settings = {
+			volume: Number.isFinite(parsed.volume) ? Math.min(100, Math.max(10, parsed.volume)) : DEFAULT_SETTINGS.volume,
+			soundType: ['beep', 'alert', 'chime'].includes(parsed.soundType) ? parsed.soundType : DEFAULT_SETTINGS.soundType,
+			strobeSpeed: ['fast', 'normal', 'slow'].includes(parsed.strobeSpeed) ? parsed.strobeSpeed : DEFAULT_SETTINGS.strobeSpeed,
+			strobeTheme: ['neon-red', 'cyan', 'white'].includes(parsed.strobeTheme) ? parsed.strobeTheme : DEFAULT_SETTINGS.strobeTheme,
+			autoStopSec: [0, 30, 60, 180].includes(Number(parsed.autoStopSec)) ? Number(parsed.autoStopSec) : DEFAULT_SETTINGS.autoStopSec,
+			snoozeMin: [0, 1, 3, 5, 10].includes(Number(parsed.snoozeMin)) ? Number(parsed.snoozeMin) : DEFAULT_SETTINGS.snoozeMin,
+			showDate: typeof parsed.showDate === 'boolean' ? parsed.showDate : DEFAULT_SETTINGS.showDate
+		};
+	} catch {
+		settings = { ...DEFAULT_SETTINGS };
+	}
+	applySettingsToUI();
+}
+
+function applySettingsToUI() {
+	advVolumeEl.value = String(settings.volume);
+	advVolumeValueEl.textContent = `${settings.volume}%`;
+	advSoundTypeEl.value = settings.soundType;
+	advStrobeSpeedEl.value = settings.strobeSpeed;
+	advStrobeThemeEl.value = settings.strobeTheme;
+	advAutoStopEl.value = String(settings.autoStopSec);
+	advSnoozeMinEl.value = String(settings.snoozeMin);
+	advShowDateEl.checked = settings.showDate;
+
+	if (settings.showDate) {
+		dateDisplayEl.classList.remove('hidden');
+	} else {
+		dateDisplayEl.classList.add('hidden');
+	}
 }
 
 function saveAlarmsToCookie() {
@@ -335,21 +520,28 @@ function updateConsentUI() {
 		alarmLockedEl.classList.add('hidden');
 		alarmPanelEl.classList.remove('hidden');
 		cookieBannerEl.classList.add('hidden');
+		cookieSetupBtnEl.classList.add('hidden');
 		cookieCurrentStatusEl.textContent = '現在の状態: Cookie規約に同意済み（アラーム機能 有効）';
+		loadSettingsFromCookie();
 		loadAlarmsFromCookie();
 		renderAlarms();
 	} else {
 		stopRinging();
 		alarms = [];
+		settings = { ...DEFAULT_SETTINGS };
+		applySettingsToUI();
 		deleteCookie(ALARMS_COOKIE);
+		deleteCookie(SETTINGS_COOKIE);
 		alarmPanelEl.classList.add('hidden');
 		alarmLockedEl.classList.remove('hidden');
 
 		if (status === 'declined') {
 			cookieBannerEl.classList.add('hidden');
+			cookieSetupBtnEl.classList.add('hidden');
 			cookieCurrentStatusEl.textContent = '現在の状態: 同意しない（アラーム機能 無効）';
 		} else {
 			cookieBannerEl.classList.remove('hidden');
+			cookieSetupBtnEl.classList.remove('hidden');
 			cookieCurrentStatusEl.textContent = '現在の状態: 未選択（アラーム機能 無効）';
 		}
 		renderAlarms();
@@ -366,8 +558,19 @@ function acceptConsent() {
 function declineConsent() {
 	setCookie(CONSENT_COOKIE, 'declined', COOKIE_MAX_AGE_DAYS);
 	deleteCookie(ALARMS_COOKIE);
+	deleteCookie(SETTINGS_COOKIE);
 	closeCookieModal();
 	updateConsentUI();
+}
+
+function openOptionsModal() {
+	optionsModalEl.classList.remove('hidden');
+	openOptionsBtnEl.setAttribute('aria-expanded', 'true');
+}
+
+function closeOptionsModal() {
+	optionsModalEl.classList.add('hidden');
+	openOptionsBtnEl.setAttribute('aria-expanded', 'false');
 }
 
 function openCookieModal() {
@@ -534,38 +737,57 @@ testAlarmBtnEl.addEventListener('click', () => {
 	});
 });
 
-function openAlarmDrawer() {
-	alarmDrawerEl.classList.remove('hidden');
-	toggleAlarmBtnEl.setAttribute('aria-expanded', 'true');
-}
-
-function closeAlarmDrawer() {
-	alarmDrawerEl.classList.add('hidden');
-	toggleAlarmBtnEl.setAttribute('aria-expanded', 'false');
-}
-
-toggleAlarmBtnEl.addEventListener('click', () => {
-	if (alarmDrawerEl.classList.contains('hidden')) {
-		openAlarmDrawer();
+// 高度なオプション Open/Close
+toggleAdvancedBtnEl.addEventListener('click', () => {
+	const isHidden = advancedOptionsPanelEl.classList.contains('hidden');
+	if (isHidden) {
+		advancedOptionsPanelEl.classList.remove('hidden');
+		toggleAdvancedBtnEl.setAttribute('aria-expanded', 'true');
 	} else {
-		closeAlarmDrawer();
+		advancedOptionsPanelEl.classList.add('hidden');
+		toggleAdvancedBtnEl.setAttribute('aria-expanded', 'false');
 	}
 });
 
-closeAlarmBtnEl.addEventListener('click', closeAlarmDrawer);
+function handleSettingChange() {
+	settings = {
+		volume: Number.parseInt(advVolumeEl.value, 10) || DEFAULT_SETTINGS.volume,
+		soundType: advSoundTypeEl.value,
+		strobeSpeed: advStrobeSpeedEl.value,
+		strobeTheme: advStrobeThemeEl.value,
+		autoStopSec: Number.parseInt(advAutoStopEl.value, 10) || 0,
+		snoozeMin: Number.parseInt(advSnoozeMinEl.value, 10) || 0,
+		showDate: advShowDateEl.checked
+	};
+	applySettingsToUI();
+	saveSettingsToCookie();
+}
 
-alarmDrawerEl.addEventListener('click', (event) => {
-	if (event.target === alarmDrawerEl) {
-		closeAlarmDrawer();
+advVolumeEl.addEventListener('input', handleSettingChange);
+advSoundTypeEl.addEventListener('change', handleSettingChange);
+advStrobeSpeedEl.addEventListener('change', handleSettingChange);
+advStrobeThemeEl.addEventListener('change', handleSettingChange);
+advAutoStopEl.addEventListener('change', handleSettingChange);
+advSnoozeMinEl.addEventListener('change', handleSettingChange);
+advShowDateEl.addEventListener('change', handleSettingChange);
+
+openOptionsBtnEl.addEventListener('click', openOptionsModal);
+closeOptionsBtnEl.addEventListener('click', closeOptionsModal);
+closeOptionsFooterBtnEl.addEventListener('click', closeOptionsModal);
+optionsModalEl.addEventListener('click', (event) => {
+	if (event.target === optionsModalEl) {
+		closeOptionsModal();
 	}
 });
 
+snoozeAlarmBtnEl.addEventListener('click', snoozeCurrentAlarm);
 stopAlarmBtnEl.addEventListener('click', stopRinging);
 
 bannerAcceptBtnEl.addEventListener('click', acceptConsent);
 bannerDeclineBtnEl.addEventListener('click', declineConsent);
 bannerPolicyBtnEl.addEventListener('click', openCookieModal);
 
+cookieSetupBtnEl.addEventListener('click', openCookieModal);
 openConsentBtnEl.addEventListener('click', openCookieModal);
 cookieSettingsBtnEl.addEventListener('click', openCookieModal);
 modalCloseBtnEl.addEventListener('click', closeCookieModal);
@@ -584,8 +806,8 @@ document.addEventListener('keydown', (event) => {
 			stopRinging();
 		} else if (!cookieModalEl.classList.contains('hidden')) {
 			closeCookieModal();
-		} else if (!alarmDrawerEl.classList.contains('hidden')) {
-			closeAlarmDrawer();
+		} else if (!optionsModalEl.classList.contains('hidden')) {
+			closeOptionsModal();
 		}
 	}
 });
